@@ -417,3 +417,11 @@ Gère les fiches de commande personnalisée (pochons, calligraphies, cadres…)
 - jumuatime.com — boutique illustrée famille musulmane
 - https://tilawatour.pages.dev/ — app récitation Coran (Tilawa Tour), Cloudflare Pages
 - facyne.com — portfolio Facyne (projet séparé, aucun lien depuis jumuatime)
+
+## Anti-spam des formulaires (Turnstile)
+- Aucun formulaire public n'écrit directement dans Supabase : tout passe par `/api/formulaire` (contact, newsletter, tilawa, avis) ou `/api/email-alphabet`
+- Vérification serveur : `functions/_lib/turnstile.js` ; outils communs : `functions/_lib/formulaires.js`
+- Client : `envoyerProtege(zone, url, corps)` dans `supabase-client.js` ; la zone porte l'attribut `data-antispam`
+- Connexion (login.html) : `captchaToken` transmis à Supabase Auth (option CAPTCHA du tableau de bord)
+- Variables Cloudflare Pages requises : `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `SUPABASE_SERVICE_KEY` (sans les deux premières, la vérification est ignorée)
+- Tout nouveau formulaire public doit suivre ce circuit

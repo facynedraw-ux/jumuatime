@@ -260,7 +260,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <span class="ms" style="font-size:18px;">photo_camera</span>@jumuatime
         </a>
         <p class="text-xs font-semibold mb-2" style="color:rgba(255,255,255,0.55);">Rester informée</p>
-        <form onsubmit="submitNewsletter(event)" class="flex gap-2" style="max-width:240px;">
+        <form data-antispam onsubmit="submitNewsletter(event)" class="flex gap-2" style="max-width:240px;">
           <input type="email" required placeholder="votre@email.com"
                  class="flex-1 min-w-0 text-xs px-3 py-2 rounded-xl"
                  style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:white;font-family:'DM Sans',sans-serif;outline:none;">
@@ -319,7 +319,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-client.js?v=2"></script>
+<script src="supabase-client.js?v=3"></script>
 
 <script>
 async function init() {

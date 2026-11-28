@@ -262,7 +262,7 @@ textarea.fb-input { resize:vertical; min-height:100px; }
 
       <div class="signup-box">
         <p style="font-size:13px;color:rgba(255,255,255,0.8);font-weight:500;margin-bottom:1.25rem;text-align:left;">Recevez votre lien d'accès gratuit :</p>
-        <form id="tilawa-form" onsubmit="submitTilawa(event)">
+        <form id="tilawa-form" data-antispam onsubmit="submitTilawa(event)">
           <label for="tilawa-email" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">Votre adresse email</label>
           <input id="tilawa-email" type="email" required placeholder="votre@email.com" class="email-input">
           <button type="submit" id="tilawa-btn" class="btn-gold">
@@ -383,7 +383,7 @@ textarea.fb-input { resize:vertical; min-height:100px; }
     </div>
 
     <!-- Formulaire -->
-    <div class="fb-form-box">
+    <div class="fb-form-box" data-antispam>
       <p class="fb-form-title">Partager votre expérience</p>
 
       <div class="fb-pills">
@@ -432,7 +432,7 @@ textarea.fb-input { resize:vertical; min-height:100px; }
           <span class="ms" style="font-size:18px;">photo_camera</span>@jumuatime
         </a>
         <p style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.55);margin-bottom:.5rem;">Rester informée</p>
-        <form onsubmit="submitNewsletter(event)" style="display:flex;gap:6px;max-width:240px;">
+        <form data-antispam onsubmit="submitNewsletter(event)" style="display:flex;gap:6px;max-width:240px;">
           <input type="email" required placeholder="votre@email.com" style="flex:1;min-width:0;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:white;font-family:'DM Sans',sans-serif;font-size:12px;outline:none;">
           <button type="submit" style="padding:8px 12px;border-radius:10px;background:#C49A5A;color:white;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;">→</button>
         </form>
@@ -466,7 +466,7 @@ textarea.fb-input { resize:vertical; min-height:100px; }
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-client.js?v=2"></script>
+<script src="supabase-client.js?v=3"></script>
 <script>
 function openLightbox(src) {
   if (src) document.querySelector('#lightbox > img').src = src;
@@ -523,11 +523,11 @@ async function submitFeedback() {
   const msg = document.getElementById('fb-msg');
   if (!message) { msg.textContent = 'Merci d\'écrire un message.'; msg.style.color = '#c96b8a'; msg.style.display = 'block'; return; }
   btn.disabled = true; btn.textContent = '…';
-  const payload = { type: _fbType, message, auteur: auteur || null };
+  const payload = { formulaire: 'avis', type_avis: _fbType, message, auteur: auteur || null };
   if (_fbType === 'avis') payload.note = _fbNote;
-  const { error } = await _supabase.from('feedbacks').insert(payload);
-  if (error) {
-    msg.textContent = 'Une erreur est survenue, réessayez.';
+  const { ok, erreur } = await envoyerProtege(btn.parentElement, '/api/formulaire', payload);
+  if (!ok) {
+    msg.textContent = erreur;
     msg.style.color = '#c96b8a'; msg.style.display = 'block';
     btn.disabled = false; btn.textContent = 'Envoyer';
     return;
@@ -552,30 +552,17 @@ async function submitTilawa(e) {
   btn.disabled = true;
   btn.textContent = '…';
 
-  const [{ error: e1 }, { error: e2 }] = await Promise.all([
-    _supabase.from('email_subscribers').insert({ email, source: 'tilawatour_page' }),
-    _supabase.from('beta_access').upsert({ email, source: 'tilawatour_page' }, { onConflict: 'email' })
-  ]);
-
-  if ((e1 && e1.code !== '23505') || (e2 && e2.code !== '23505')) {
-    msg.textContent = 'Une erreur est survenue — réessayez.';
+  const { ok, erreur } = await envoyerProtege(document.getElementById('tilawa-form'), '/api/formulaire', {
+    formulaire: 'tilawa', email,
+  });
+  if (!ok) {
+    msg.textContent = erreur;
     msg.style.color = '#F2A4B2';
     msg.style.display = 'block';
     btn.disabled = false;
     btn.textContent = 'Recevoir mon accès →';
     return;
   }
-
-  /* Envoi de l'email d'accès via swift-function (Resend) */
-  fetch('https://qsvozaxqeamrdkmujoze.supabase.co/functions/v1/swift-function', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzdm96YXhxZWFtcmRrbXVqb3plIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzgyMDUsImV4cCI6MjA5NTcxNDIwNX0.3n6D7gfxb7qNi24brfxc59qwG-g4cT0s0kRq5fbSE-o',
-      'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzdm96YXhxZWFtcmRrbXVqb3plIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzgyMDUsImV4cCI6MjA5NTcxNDIwNX0.3n6D7gfxb7qNi24brfxc59qwG-g4cT0s0kRq5fbSE-o'
-    },
-    body: JSON.stringify({ type: 'tilawa_access', data: { to_email: email } })
-  }).catch(() => {}); /* fire-and-forget — ne bloque pas l'UI */
 
   document.getElementById('tilawa-form').innerHTML = `
     <div style="text-align:center;padding:1rem 0;">

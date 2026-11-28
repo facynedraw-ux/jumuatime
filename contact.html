@@ -240,7 +240,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
       <!-- Formulaire -->
       <div class="bg-white border border-border rounded-2xl p-6">
-        <form id="contact-form" class="space-y-4" onsubmit="submitContact(event)">
+        <form id="contact-form" data-antispam class="space-y-4" onsubmit="submitContact(event)">
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="field-label" for="c-nom">Nom</label>
@@ -343,7 +343,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-client.js?v=2"></script>
+<script src="supabase-client.js?v=3"></script>
 <script>
 async function submitContact(e) {
   e.preventDefault();
@@ -353,7 +353,8 @@ async function submitContact(e) {
   btn.disabled = true;
   btn.innerHTML = '<span class="ms" style="font-size:18px;">hourglass_empty</span> Envoi…';
 
-  const { error } = await _supabase.from('contact_messages').insert({
+  const { ok } = await envoyerProtege(document.getElementById('contact-form'), '/api/formulaire', {
+    formulaire: 'contact',
     nom:      document.getElementById('c-nom').value.trim(),
     email:    document.getElementById('c-email').value.trim(),
     sujet:    document.getElementById('c-sujet').value,
@@ -361,7 +362,7 @@ async function submitContact(e) {
     page_url: window.location.href,
   });
 
-  if (error) {
+  if (!ok) {
     result.classList.remove('hidden');
     result.style.color = '#C0392B';
     result.textContent = "Erreur d'envoi — écrivez-nous directement à contact@jumuatime.com";

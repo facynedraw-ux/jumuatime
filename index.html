@@ -399,7 +399,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         Une illustration pédagogique.<br>Entrez votre email et recevez le PDF gratuitement.
       </p>
 
-      <div class="flex gap-2 max-w-sm mx-auto md:mx-0">
+      <div data-antispam class="flex gap-2 max-w-sm mx-auto md:mx-0">
         <label for="alphabet-email" class="sr-only">Votre adresse email</label>
         <input id="alphabet-email" type="email" placeholder="votre@email.com"
                class="email-input flex-1 min-w-0">
@@ -540,7 +540,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         </a>
         <!-- Newsletter footer -->
         <p class="text-xs font-semibold mb-2" style="color:rgba(255,255,255,0.55);">Rester informée</p>
-        <form onsubmit="submitNewsletter(event)" class="flex gap-2" style="max-width:240px;">
+        <form data-antispam onsubmit="submitNewsletter(event)" class="flex gap-2" style="max-width:240px;">
           <input type="email" required placeholder="votre@email.com"
                  class="flex-1 min-w-0 text-xs px-3 py-2 rounded-xl"
                  style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:white;font-family:'DM Sans',sans-serif;outline:none;">
@@ -634,7 +634,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-client.js?v=2"></script>
+<script src="supabase-client.js?v=3"></script>
 <script src="cart.js"></script>
 
 <script>
@@ -664,25 +664,16 @@ async function submitAlphabetGift() {
   btn.disabled = true;
   btn.textContent = '…';
 
-  // Enregistrer l'abonnée (doublon 23505 = déjà inscrite, pas une erreur)
-  const { error: e1 } = await _supabase.from('email_subscribers').insert({ email, source: 'alphabet_gift' });
-  if (e1 && e1.code !== '23505') {
-    msg.textContent = 'Une erreur est survenue. Réessayez.';
+  // Inscription + envoi du PDF, vérifiés côté serveur
+  const { ok, erreur } = await envoyerProtege(emailEl.closest('[data-antispam]'), '/api/email-alphabet', { email });
+  if (!ok) {
+    msg.textContent = erreur;
     msg.style.color = '#C96B8A';
     msg.classList.remove('hidden');
     btn.disabled = false;
     btn.textContent = 'Recevoir →';
     return;
   }
-
-  // Envoyer le PDF par email via Cloudflare Function
-  try {
-    await fetch('/api/email-alphabet', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-  } catch(err) { console.error('[email-alphabet]', err); }
 
   msg.textContent = '✦ Parfait ! Vérifiez votre boîte mail, l\'affiche vous y attend.';
   msg.style.color = '#2D5A66';

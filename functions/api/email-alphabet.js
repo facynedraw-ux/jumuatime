@@ -1,3 +1,5 @@
+import { lireEtVerifier, inserer, texte, emailValide } from '../_lib/formulaires.js';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type',
@@ -58,8 +60,13 @@ export async function onRequestPost(context) {
     const resendApiKey = context.env.RESEND_API_KEY;
     if (!resendApiKey) return jsonResponse({ error: 'RESEND_API_KEY manquant' }, 500);
 
-    const { email } = await context.request.json();
-    if (!email) return jsonResponse({ error: 'email requis' }, 400);
+    const { corps, erreur } = await lireEtVerifier(context.request, context.env);
+    if (erreur) return erreur;
+    const email = texte(corps.email, 254).toLowerCase();
+    if (!emailValide(email)) return jsonResponse({ ok: false, erreur: 'Adresse e-mail invalide.' }, 400);
+
+    const inscrite = await inserer(context.env, 'email_subscribers', { email, source: 'alphabet_gift' });
+    if (!inscrite) return jsonResponse({ ok: false, erreur: 'Une erreur est survenue. Réessayez.' }, 500);
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -91,7 +98,7 @@ export async function onRequestPost(context) {
       }).catch(() => {})
     );
 
-    return jsonResponse({ sent: true });
+    return jsonResponse({ ok: true, sent: true });
 
   } catch (err) {
     return jsonResponse({ error: err.message }, 500);

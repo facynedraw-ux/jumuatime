@@ -22,6 +22,105 @@ function thumbUrl(url, width = 600) {
   return url;
 }
 
+// ── Anti-spam (Cloudflare Turnstile) ──
+// La case n'apparaît que si Cloudflare demande une action à la visiteuse.
+let _jtCle = null;
+let _jtScript = null;
+const _jtWidgets = new WeakMap();
+
+function jtCleSite() {
+  if (!_jtCle) {
+    _jtCle = fetch('/api/turnstile-config')
+      .then(r => r.json())
+      .then(d => d.siteKey || '')
+      .catch(() => { _jtCle = null; return ''; });
+  }
+  return _jtCle;
+}
+
+function jtChargerScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (!_jtScript) {
+    _jtScript = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = () => { _jtScript = null; s.remove(); reject(new Error('turnstile')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _jtScript;
+}
+
+function jtPreparer(zone) {
+  let w = _jtWidgets.get(zone);
+  if (w) return w;
+  w = { id: null, jeton: '', attente: [] };
+  _jtWidgets.set(zone, w);
+  const prevenir = () => w.attente.splice(0).forEach(fin => fin());
+  w.pret = (async () => {
+    const cle = await jtCleSite();
+    if (!cle) { _jtWidgets.delete(zone); return false; }
+    await jtChargerScript();
+    const boite = document.createElement('div');
+    zone.insertAdjacentElement('afterend', boite);
+    w.id = turnstile.render(boite, {
+      sitekey: cle,
+      appearance: 'interaction-only',
+      size: zone.offsetWidth && zone.offsetWidth < 300 ? 'compact' : 'flexible',
+      callback: jeton => { w.jeton = jeton; prevenir(); },
+      'expired-callback': () => { w.jeton = ''; },
+      'error-callback': () => { w.jeton = ''; prevenir(); },
+    });
+    return true;
+  })().catch(() => { _jtWidgets.delete(zone); return false; });
+  return w;
+}
+
+async function jtJeton(zone) {
+  const w = jtPreparer(zone);
+  if (!(await w.pret)) return '';
+  if (!w.jeton) {
+    await new Promise(resolve => {
+      const delai = setTimeout(resolve, 60000);
+      w.attente.push(() => { clearTimeout(delai); resolve(); });
+    });
+  }
+  return w.jeton;
+}
+
+// Un jeton ne sert qu'une fois : à appeler après chaque envoi.
+function jtReinitialiser(zone) {
+  const w = _jtWidgets.get(zone);
+  if (!w || w.id === null) return;
+  w.jeton = '';
+  turnstile.reset(w.id);
+}
+
+// Prépare la vérification dès que la visiteuse commence à remplir un formulaire.
+document.addEventListener('focusin', e => {
+  const zone = e.target.closest?.('[data-antispam]');
+  if (zone) jtPreparer(zone);
+});
+
+async function envoyerProtege(zone, url, corps) {
+  try {
+    const turnstile_token = await jtJeton(zone);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...corps, turnstile_token }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && data.ok === true, erreur: data.erreur || 'Erreur — réessayez.' };
+  } catch (e) {
+    return { ok: false, erreur: 'Erreur réseau — réessayez.' };
+  } finally {
+    jtReinitialiser(zone);
+  }
+}
+
 async function submitNewsletter(e) {
   e.preventDefault();
   const input = e.target.querySelector('input[type=email]');
@@ -30,9 +129,11 @@ async function submitNewsletter(e) {
   const btn   = e.target.querySelector('button[type=submit]');
   if (!email) return;
   if (btn) btn.disabled = true;
-  const { error } = await _supabase.from('email_subscribers').insert({ email, source: 'footer_newsletter' });
-  if (error && error.code !== '23505') {
-    if (msgEl) { msgEl.textContent = 'Erreur — réessayez.'; msgEl.style.color = '#F2A4B2'; msgEl.style.display = 'block'; }
+  const { ok, erreur } = await envoyerProtege(e.target, '/api/formulaire', {
+    formulaire: 'newsletter', email, source: 'footer_newsletter',
+  });
+  if (!ok) {
+    if (msgEl) { msgEl.textContent = erreur; msgEl.style.color = '#F2A4B2'; msgEl.style.display = 'block'; }
     if (btn) btn.disabled = false;
     return;
   }
